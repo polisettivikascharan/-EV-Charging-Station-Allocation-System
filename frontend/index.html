@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Charging Station – Allocation System</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314366B'/%3E%3Cpath d='M18 5 9 18h6l-1 9 9-13h-6z' fill='%23F5C518'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#dashboard" aria-label="EV Charging Station Allocation System home"><i data-i="bolt" class="brand-bolt"></i><span>EV Charging Station Allocation System</span></a>
+  <nav class="topnav" aria-label="Primary">
+    <a href="#dashboard" data-nav="dashboard"><i data-i="home"></i>Dashboard</a>
+    <a href="#requests" data-nav="requests"><i data-i="list"></i>Requests</a>
+    <a href="#history" data-nav="history"><i data-i="clock"></i>History</a>
+    <a href="#about" data-nav="about"><i data-i="info"></i>About</a>
+  </nav>
+  <label class="livetoggle" title="Automatic refresh every second"><input type="checkbox" id="autoRefresh" checked><span class="track"></span><span id="liveLabel">Live</span></label>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Sections">
+    <a href="#dashboard" data-nav="dashboard"><i data-i="home"></i>Dashboard</a>
+    <button type="button" id="sideAdd"><i data-i="plus"></i>Add EV Request</button>
+    <a href="#history" data-nav="history"><i data-i="clock"></i>Charging History</a>
+    <a href="#settings" data-nav="settings"><i data-i="gear"></i>Settings</a>
+    <div class="permits" aria-live="polite">
+      <b>Semaphore permits</b>
+      <div class="dots" id="permitDots"></div>
+      <span id="permitText">–</span>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1">
+
+    <!-- Dashboard -->
+    <section class="view" id="view-dashboard" hidden>
+      <div class="banner" id="simBanner" hidden role="status"></div>
+
+      <div class="stats">
+        <button class="stat mint" type="button" data-goto="bays"><i data-i="pump" class="big"></i><div><span>Total Charging Points</span><b data-stat="total">–</b></div></button>
+        <button class="stat blue" type="button" data-goto="bays"><i data-i="bolt" class="big"></i><div><span>Currently Charging</span><b data-stat="charging">–</b></div></button>
+        <button class="stat amber" type="button" data-goto="queuePanel"><i data-i="users" class="big"></i><div><span>In Waiting Queue</span><b data-stat="waiting">–</b></div></button>
+        <button class="stat lav" type="button" data-goto="history"><i data-i="check" class="big"></i><div><span>Completed Sessions</span><b data-stat="done">–</b></div></button>
+      </div>
+
+      <div class="grid-main">
+        <section class="panel wide" id="baysPanel" aria-labelledby="bays-h">
+          <header class="panel-head"><i data-i="pump"></i><h2 id="bays-h">Charging Points</h2><span class="hint">Select a charger for details</span></header>
+          <div class="bays" id="bays"></div>
+        </section>
+
+        <section class="panel" id="queuePanel" aria-labelledby="queue-h">
+          <header class="panel-head"><i data-i="users"></i><h2 id="queue-h">Waiting Queue (<span id="queueCount">0</span>)</h2></header>
+          <ol class="queue" id="queueList"></ol>
+        </section>
+
+        <section class="panel" aria-labelledby="qa-h">
+          <header class="panel-head"><i data-i="bolt"></i><h2 id="qa-h">Quick Actions</h2></header>
+          <div class="qa">
+            <button class="btn green" type="button" data-action="add"><i data-i="plus"></i>Add EV Request</button>
+            <button class="btn blue" type="button" id="btnSimulate"><i data-i="play"></i>Simulate 8 Arrivals</button>
+            <button class="btn outline" type="button" id="btnRefresh"><i data-i="refresh"></i>Refresh Status</button>
+            <p class="keys"><kbd>N</kbd> add &nbsp; <kbd>S</kbd> simulate &nbsp; <kbd>R</kbd> refresh</p>
+          </div>
+        </section>
+
+        <section class="panel wide" aria-labelledby="log-h">
+          <header class="panel-head"><i data-i="list"></i><h2 id="log-h">Allocation Log</h2><span class="hint">Semaphore and mutex events</span></header>
+          <ul class="log" id="logList"></ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- Requests -->
+    <section class="view" id="view-requests" hidden>
+      <div class="page-head"><h1>Requests</h1><button class="btn green" type="button" data-action="add"><i data-i="plus"></i>Add EV Request</button></div>
+      <section class="panel flush"><header class="panel-head"><i data-i="users"></i><h2>Waiting Queue</h2><span class="badge amber" id="reqQueueCount">0</span></header>
+        <div class="table-wrap"><table><thead><tr><th>Position</th><th>Vehicle</th><th>Model</th><th>Battery</th><th>Requested at</th><th>Waiting</th><th><span class="sr">Action</span></th></tr></thead><tbody id="reqQueueBody"></tbody></table></div></section>
+      <section class="panel flush"><header class="panel-head"><i data-i="pump"></i><h2>Active Sessions</h2><span class="badge green" id="reqActiveCount">0</span></header>
+        <div class="table-wrap"><table><thead><tr><th>Charger</th><th>Vehicle</th><th>Model</th><th>Progress</th><th>Started</th><th>Status</th><th><span class="sr">Action</span></th></tr></thead><tbody id="reqActiveBody"></tbody></table></div></section>
+    </section>
+
+    <!-- History -->
+    <section class="view" id="view-history" hidden>
+      <div class="page-head"><h1>Charging History</h1><button class="btn outline" type="button" id="btnExport"><i data-i="download"></i>Export CSV</button></div>
+      <form class="filters" role="search" onsubmit="return false">
+        <label class="grow"><span>Search</span><div class="searchbox"><i data-i="search"></i><input type="search" id="hSearch" placeholder="Vehicle ID, model or charger" autocomplete="off"></div></label>
+        <label><span>Status</span><select id="hStatus"><option value="">All statuses</option><option>Completed</option><option>Ended early</option></select></label>
+        <label><span>Charger</span><select id="hCharger"><option value="">All chargers</option></select></label>
+      </form>
+      <section class="panel flush">
+        <div class="table-wrap"><table id="historyTable"><thead><tr>
+          <th><button data-sort="vehicle_id">Vehicle ID</button></th><th><button data-sort="charger_id">Charger</button></th>
+          <th><button data-sort="started_at">Start time</button></th><th><button data-sort="completed_at">Completion time</button></th>
+          <th><button data-sort="duration_s">Duration</button></th><th><button data-sort="energy_kwh">Energy</button></th><th><button data-sort="status">Final status</button></th>
+        </tr></thead><tbody id="historyBody"></tbody></table></div>
+        <div class="table-foot" id="historyFoot"></div>
+      </section>
+    </section>
+
+    <!-- About / workflow -->
+    <section class="view" id="view-about" hidden>
+      <div class="titlebar"><h1>EV Charging Station Allocation System – Workflow</h1></div>
+      <div class="flow" id="flow">
+        <article class="node n-req" id="nodeReq"><i data-i="car" class="huge green-i"></i><h3>EV Requests Charging</h3><p>(Multiple Requests)</p><em data-flow="arrivals"></em></article>
+        <span class="arr"></span>
+        <article class="node n-sem" id="nodeSem"><header>Counting Semaphore<small>(Capacity = N)</small></header><div><i data-i="gate" class="huge"></i><p>Controls how many EVs can charge simultaneously</p><em data-flow="permits"></em></div></article>
+        <span class="arr"></span>
+        <div class="branch">
+          <article class="node n-yes" id="nodeYes"><i data-i="pump" class="huge green-i"></i><div><h3>If Permit Available</h3><p>→ Allocate a Charging Point<br>→ Status: Charging</p><em data-flow="charging"></em></div></article>
+          <article class="node n-no" id="nodeNo"><i data-i="users" class="huge amber-i"></i><div><h3>If No Permit</h3><p>→ Add to Waiting Queue<br>→ Status: Waiting</p><em data-flow="waiting"></em></div></article>
+        </div>
+        <span class="arr"></span>
+        <article class="node n-life" id="nodeLife"><header>Charging Lifecycle</header>
+          <ol><li class="s-av">Available<em data-flow="available"></em></li><li class="s-ch">Charging<em data-flow="lcCharging"></em></li><li class="s-co">Completed<em data-flow="lcCompleted"></em></li><li class="s-re">Released<em data-flow="lcReleased"></em></li></ol></article>
+        <span class="arr"></span>
+        <article class="node n-rel" id="nodeRel"><header>Release &amp; Reallocate</header><div><i data-i="refresh" class="huge green-i"></i><p>On completion, release the permit and allocate it to the next EV in queue</p><em data-flow="release"></em></div></article>
+      </div>
+      <div class="try">
+        <button class="btn green" type="button" id="flowAdd"><i data-i="plus"></i>Send a test request</button>
+        <button class="btn blue" type="button" id="flowComplete"><i data-i="check"></i>Complete oldest session</button>
+        <span class="muted">Each step lights up as the backend handles it.</span>
+      </div>
+      <div class="about">
+        <section class="panel"><header class="panel-head"><i data-i="gate"></i><h2>Synchronization</h2></header>
+          <dl><dt>Counting semaphore</dt><dd><code>threading.BoundedSemaphore(N)</code> holds one permit per charger. A vehicle charges only after it acquires a permit.</dd>
+          <dt>Mutex</dt><dd><code>threading.Lock()</code> guards the charger table, queue, permit counter and history.</dd>
+          <dt>FIFO queue</dt><dd>The longest-waiting vehicle gets the next permit. New arrivals cannot skip the queue.</dd>
+          <dt>Single release</dt><dd>Each charger records whether it holds a permit, so a second release is ignored.</dd></dl></section>
+        <section class="panel"><header class="panel-head"><i data-i="check"></i><h2>Live consistency check</h2></header>
+          <p id="aboutCheck" class="check">Checking…</p><p class="muted">Permits in use must equal the chargers that are charging or finishing.</p></section>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="view" id="view-settings" hidden>
+      <div class="page-head"><h1>Settings</h1></div>
+      <div class="about">
+        <form class="panel form" id="settingsForm" novalidate>
+          <header class="panel-head"><i data-i="gear"></i><h2>Station</h2></header>
+          <label><span>Charging points (semaphore size)</span><input name="chargers" type="number" min="1" max="12" step="1"><small class="err" data-err="chargers"></small></label>
+          <label><span>Charger power (kW)</span><input name="power_kw" type="number" min="7" max="350" step="1"><small class="err" data-err="power_kw"></small></label>
+          <label><span>Demo speed (1 real second = N charging seconds)</span><input name="speed" type="number" min="1" max="600" step="1"><small class="err" data-err="speed"></small></label>
+          <label><span>Release hold (seconds a finished vehicle stays plugged in)</span><input name="release_delay" type="number" min="0" max="60" step="1"><small class="err" data-err="release_delay"></small></label>
+          <p class="muted">Power, speed and hold apply to sessions that start after saving. Changing the number of charging points needs an idle station.</p>
+          <div class="form-actions"><button class="btn blue" type="submit">Save settings</button></div>
+        </form>
+        <section class="panel"><header class="panel-head"><i data-i="refresh"></i><h2>Demo data</h2></header>
+          <p class="muted">Clear active sessions and the queue to start a fresh demonstration.</p>
+          <div class="stack"><button class="btn outline" type="button" id="btnReset">Reset station</button><button class="btn danger" type="button" id="btnClearHistory">Reset station and clear history</button></div></section>
+      </div>
+    </section>
+  </main>
+</div>
+
+<aside class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-labelledby="drawerTitle">
+  <header><h2 id="drawerTitle">Charger</h2><button type="button" class="icon-btn" id="drawerClose" aria-label="Close details"><i data-i="x"></i></button></header>
+  <div id="drawerBody"></div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<dialog id="requestDialog" aria-labelledby="dlg-h">
+  <form id="requestForm" method="dialog" novalidate>
+    <header><h2 id="dlg-h">Add EV Request</h2><button type="button" class="icon-btn" data-close aria-label="Close"><i data-i="x"></i></button></header>
+    <div class="form-grid">
+      <label class="span2"><span>Vehicle ID</span><input name="vehicle_id" placeholder="EV-101" autocomplete="off" required maxlength="20"><small class="err" data-err="vehicle_id"></small></label>
+      <label class="span2"><span>Vehicle Model</span><input name="model" list="modelList" placeholder="Tata Nexon EV" autocomplete="off" required maxlength="40"><small class="err" data-err="model"></small></label>
+      <datalist id="modelList"></datalist>
+      <label class="span2"><span>Battery Capacity (kWh)</span><input name="battery_kwh" type="number" inputmode="decimal" min="5" max="250" step="0.1" required><small class="err" data-err="battery_kwh"></small></label>
+      <label class="span2"><span>Current Battery: <b id="curOut">20</b>%</span><input name="current_pct" type="range" min="0" max="99" step="1" value="20"><small class="err" data-err="current_pct"></small></label>
+      <label class="span2"><span>Requested Charging: <b id="tgtOut">80</b>%</span><input name="target_pct" type="range" min="1" max="100" step="1" value="80"><small class="err" data-err="target_pct"></small></label>
+      <p class="preview span2" id="preview" aria-live="polite">Enter the battery capacity to see an estimate.</p>
+    </div>
+    <footer><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn green" id="submitRequest">Request Charging</button></footer>
+  </form>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="js/app.js"></script>
+</body>
+</html>
